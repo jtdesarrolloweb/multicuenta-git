@@ -26,7 +26,7 @@ Script en Python para gestionar m√∫ltiples cuentas de GitHub y configurar autom√
 
 1. Descarga el script:
 ```bash
-git clone <repositorio>
+git clone https://github.com/jtdesarrolloweb/multicuenta-git
 cd multicuenta\ git
 ```
 
