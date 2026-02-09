@@ -230,37 +230,68 @@ class GitHubAccountManager:
             }
         else:
             print("❌ No se detectó ninguna sesión activa")
-            print("Por favor:")
-            print("1. Inicia sesión en GitHub en tu navegador")
-            print("2. O usa 'gh auth login' si tienes GitHub CLI instalado")
-            print("\n¿Deseas abrir GitHub para iniciar sesión? (s/n): ", end="")
+            print("🌐 Abriendo GitHub automáticamente para que inicies sesión...")
             
-            if input().strip().lower() == 's':
-                webbrowser.open("https://github.com")
-                print("\nPresiona Enter cuando hayas iniciado sesión...")
-                input()
+            # Abrir GitHub en el navegador automáticamente
+            webbrowser.open("https://github.com")
+            
+            print("\n📝 Por favor:")
+            print("1. Inicia sesión en GitHub")
+            print("2. Vuelve aquí y presiona Enter para continuar...")
+            input("\nPresiona Enter cuando hayas iniciado sesión...")
+            
+            # Verificar nuevamente
+            new_status = self.check_github_auth_status()
+            if new_status["authenticated"]:
+                print(f"\n✅ Sesión iniciada exitosamente:")
+                print(f"   Usuario: {new_status['username']}")
                 
-                # Verificar nuevamente
-                new_status = self.check_github_auth_status()
-                if new_status["authenticated"]:
-                    print(f"\n✅ Sesión iniciada exitosamente:")
-                    print(f"   Usuario: {new_status['username']}")
-                    
-                    return {
-                        "username": new_status["username"],
-                        "email": new_status["email"],
-                        "name": new_status["name"]
-                    }
-                else:
-                    print("\n❌ No se pudo detectar la sesión")
-                    return None
+                return {
+                    "username": new_status["username"],
+                    "email": new_status["email"],
+                    "name": new_status["name"]
+                }
             else:
+                print("\n❌ No se pudo detectar la sesión")
                 return None
     
     def add_account_auto_detect(self) -> bool:
         """Agregar cuenta con detección automática desde GitHub"""
         print("\n🔧 Agregar cuenta con detección automática")
         print("=" * 50)
+        
+        # Siempre abrir el navegador para autorización
+        print("🌐 Abriendo GitHub para autorización de dispositivo...")
+        
+        # Intentar obtener código de autorización de GitHub CLI
+        gh_path = r"C:\Program Files\GitHub CLI\gh.exe"
+        try:
+            auth_result = subprocess.run(
+                [f'"{gh_path}" auth login --web'],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                shell=True
+            )
+            
+            if auth_result.returncode == 0:
+                print("✅ Autorización iniciada desde GitHub CLI")
+                print("   Revisa tu navegador para completar la autorización")
+            else:
+                # Si falla, abrir página manualmente
+                webbrowser.open("https://github.com/login/device")
+                print("   Abriendo página de autorización manualmente")
+        except:
+            # Si hay error, abrir página manualmente
+            webbrowser.open("https://github.com/login/device")
+            print("   Abriendo página de autorización manualmente")
+        
+        print("\n📝 Por favor:")
+        print("1. Se abrirá la página de autorización de dispositivo")
+        print("2. Ingresa el código que aparece en GitHub CLI si se muestra")
+        print("3. Autoriza el dispositivo en la página web")
+        print("4. Vuelve aquí y presiona Enter para continuar...")
+        input("\nPresiona Enter cuando hayas autorizado el dispositivo...")
         
         # Detectar cuenta automáticamente
         account_data = self.detect_logged_in_account()
@@ -270,10 +301,13 @@ class GitHubAccountManager:
             print(f"  Username: {account_data['username']}")
             if account_data.get("name"):
                 print(f"  Nombre: {account_data['name']}")
-            if account_data["email"]:
+            
+            # Usar email detectado o email automático
+            email = account_data.get("email") or f"{account_data['username']}@users.noreply.github.com"
+            if account_data.get("email"):
                 print(f"  Email: {account_data['email']}")
             else:
-                print("  Email: No detectado (deberás ingresarlo manualmente)")
+                print(f"  Email: {email} (generado automáticamente)")
             
             # Verificar si la cuenta ya existe
             existing_account = None
@@ -300,45 +334,35 @@ class GitHubAccountManager:
                     
                 elif choice == "2":
                     # Generar nombre automáticamente
-                    base_name = account_data.get("name", account_data["username"]).lower().replace(" ", "_").replace("-", "_")
+                    base_name = (account_data.get("name") or account_data["username"]).lower().replace(" ", "_").replace("-", "_")
                     counter = 1
                     auto_name = base_name
                     while auto_name in self.accounts:
                         counter += 1
                         auto_name = f"{base_name}_{counter}"
                     
-                    print(f"\n🤖 Nombre generado automáticamente: {auto_name}")
-                    print(f"   Basado en: {account_data.get('name', account_data['username'])}")
+                    # Generar token automáticamente si es posible
+                    token = ""
+                    try:
+                        # Intentar obtener token de GitHub CLI si está disponible
+                        gh_path = r"C:\Program Files\GitHub CLI\gh.exe"
+                        token_result = subprocess.run(
+                            [f'"{gh_path}" auth token'],
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
+                            shell=True
+                        )
+                        if token_result.returncode == 0:
+                            token = token_result.stdout.strip()
+                    except:
+                        pass
                     
-                    # Solicitar email si no se detectó
-                    email = account_data.get("email", "")
-                    if not email:
-                        while True:
-                            email = input("Email de GitHub: ").strip()
-                            if not email:
-                                print("❌ El email no puede estar vacío.")
-                                continue
-                            if "@" not in email or "." not in email.split("@")[1]:
-                                print("❌ El email no parece válido.")
-                                continue
-                            break
-                    
-                    # Solicitar token (opcional)
-                    print("\n📝 Token de GitHub (opcional pero recomendado):")
-                    print("   Puedes generarlo en: https://github.com/settings/tokens")
-                    token = getpass.getpass("Token (presiona Enter para omitir): ").strip()
-                    
-                    # Confirmar datos
-                    print("\n📋 Resumen del nuevo registro:")
+                    print(f"\n🤖 Registro creado automáticamente:")
                     print(f"  Nombre: {auto_name}")
                     print(f"  Username: {account_data['username']}")
                     print(f"  Email: {email}")
-                    print(f"  Token: {'✓ Configurado' if token else '❌ No configurado'}")
-                    
-                    confirm = input("\n¿Confirmar nuevo registro? (s/n): ").strip().lower()
-                    if confirm != 's':
-                        print("❌ Operación cancelada.")
-                        return False
+                    print(f"  Token: {'✓ Generado automáticamente' if token else '❌ No configurado'}")
                     
                     return self.add_account(auto_name, account_data['username'], email, token)
                     
@@ -346,52 +370,42 @@ class GitHubAccountManager:
                     return False
                     
             else:
-                # Generar nombre automáticamente para nueva cuenta
-                base_name = account_data.get("name", account_data["username"]).lower().replace(" ", "_").replace("-", "_")
+                # Crear registro automáticamente para nueva cuenta
+                base_name = (account_data.get("name") or account_data["username"]).lower().replace(" ", "_").replace("-", "_")
                 counter = 1
                 auto_name = base_name
                 while auto_name in self.accounts:
                     counter += 1
                     auto_name = f"{base_name}_{counter}"
                 
-                print(f"\n🤖 Nombre generado automáticamente: {auto_name}")
-                print(f"   Basado en: {account_data.get('name', account_data['username'])}")
+                # Generar token automáticamente si es posible
+                token = ""
+                try:
+                    # Intentar obtener token de GitHub CLI si está disponible
+                    gh_path = r"C:\Program Files\GitHub CLI\gh.exe"
+                    token_result = subprocess.run(
+                        [f'"{gh_path}" auth token'],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        shell=True
+                    )
+                    if token_result.returncode == 0:
+                        token = token_result.stdout.strip()
+                except:
+                    pass
                 
-                # Solicitar email si no se detectó
-                email = account_data.get("email", "")
-                if not email:
-                    while True:
-                        email = input("Email de GitHub: ").strip()
-                        if not email:
-                            print("❌ El email no puede estar vacío.")
-                            continue
-                            if "@" not in email or "." not in email.split("@")[1]:
-                                print("❌ El email no parece válido.")
-                                continue
-                            break
-                
-                # Solicitar token (opcional)
-                print("\n📝 Token de GitHub (opcional pero recomendado):")
-                print("   Puedes generarlo en: https://github.com/settings/tokens")
-                token = getpass.getpass("Token (presiona Enter para omitir): ").strip()
-                
-                # Confirmar datos
-                print("\n📋 Resumen del nuevo registro:")
+                print(f"\n🤖 Registro creado automáticamente:")
                 print(f"  Nombre: {auto_name}")
                 print(f"  Username: {account_data['username']}")
                 print(f"  Email: {email}")
-                print(f"  Token: {'✓ Configurado' if token else '❌ No configurado'}")
-                
-                confirm = input("\n¿Confirmar nuevo registro? (s/n): ").strip().lower()
-                if confirm != 's':
-                    print("❌ Operación cancelada.")
-                    return False
+                print(f"  Token: {'✓ Generado automáticamente' if token else '❌ No configurado'}")
                 
                 return self.add_account(auto_name, account_data['username'], email, token)
         
         else:
             print("❌ No se pudo detectar automáticamente la cuenta.")
-            print("Abriendo GitHub automáticamente para que inicies sesión...")
+            print("🌐 Abriendo GitHub nuevamente para que inicies sesión...")
             
             # Abrir GitHub en el navegador automáticamente
             webbrowser.open("https://github.com")
@@ -433,13 +447,36 @@ class GitHubAccountManager:
                         
                     elif choice == "2":
                         # Crear nuevo registro (mismo código que antes)
-                        return self.add_account_auto_detect()
+                        base_name = (account_data.get("name") or account_data["username"]).lower().replace(" ", "_").replace("-", "_")
+                        counter = 1
+                        auto_name = base_name
+                        while auto_name in self.accounts:
+                            counter += 1
+                            auto_name = f"{base_name}_{counter}"
+                        
+                        email = account_data.get("email") or f"{account_data['username']}@users.noreply.github.com"
+                        
+                        return self.add_account(auto_name, account_data['username'], email)
                         
                     elif choice == "3":
                         return False
                 else:
                     # Crear nuevo registro
-                    return self.add_account_auto_detect()
+                    base_name = (account_data.get("name") or account_data["username"]).lower().replace(" ", "_").replace("-", "_")
+                    counter = 1
+                    auto_name = base_name
+                    while auto_name in self.accounts:
+                        counter += 1
+                        auto_name = f"{base_name}_{counter}"
+                    
+                    email = account_data.get("email") or f"{account_data['username']}@users.noreply.github.com"
+                    
+                    print(f"\n🤖 Registro creado automáticamente:")
+                    print(f"  Nombre: {auto_name}")
+                    print(f"  Username: {account_data['username']}")
+                    print(f"  Email: {email}")
+                    
+                    return self.add_account(auto_name, account_data['username'], email)
             else:
                 print("❌ No se pudo detectar la sesión después del login.")
                 print("\n¿Deseas intentar agregar la cuenta manualmente? (s/n): ", end="")
