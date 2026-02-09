@@ -266,23 +266,63 @@ class GitHubAccountManager:
         # Intentar obtener código de autorización de GitHub CLI
         gh_path = r"C:\Program Files\GitHub CLI\gh.exe"
         try:
+            print("🔑 Generando código de autorización automáticamente...")
+            
+            # Intentar generar código usando el método de dispositivo directamente
             auth_result = subprocess.run(
-                [f'"{gh_path}" auth login --web'],
+                f'"{gh_path}" auth status',
                 capture_output=True,
                 text=True,
-                timeout=30,
+                timeout=5,
                 shell=True
             )
             
-            if auth_result.returncode == 0:
-                print("✅ Autorización iniciada desde GitHub CLI")
-                print("   Revisa tu navegador para completar la autorización")
+            # Si ya está autenticado, no generar código
+            if auth_result.returncode == 0 and "Logged in" in auth_result.stdout:
+                print("✅ Ya tienes una sesión activa en GitHub CLI")
+                print("   Detectando cuenta automáticamente...")
             else:
-                # Si falla, abrir página manualmente
-                webbrowser.open("https://github.com/login/device")
-                print("   Abriendo página de autorización manualmente")
-        except:
-            # Si hay error, abrir página manualmente
+                # Intentar generar código con un método alternativo
+                print("🔄 Intentando generar código de dispositivo...")
+                
+                # Usar un enfoque diferente para generar el código
+                device_result = subprocess.run(
+                    f'"{gh_path}" auth device --web',
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    shell=True
+                )
+                
+                if device_result.stdout:
+                    print("📋 Código generado:")
+                    print(device_result.stdout)
+                    
+                    # Buscar código en la salida
+                    lines = device_result.stdout.split('\n')
+                    for line in lines:
+                        if 'code' in line.lower() or 'código' in line.lower():
+                            print(f"\n🔑 CÓDIGO DE AUTORIZACIÓN: {line.strip()}")
+                            print("   Copia este código y pégalo en el navegador")
+                            # Copiar al portapapeles
+                            try:
+                                import pyperclip
+                                pyperclip.copy(line.strip())
+                                print("   ✅ Código copiado al portapapeles")
+                            except ImportError:
+                                print("   ⚠️  Instala pyperclip para copiar automáticamente: pip install pyperclip")
+                            break
+                
+                if device_result.stderr:
+                    print("⚠️  Información adicional:")
+                    print(device_result.stderr)
+            
+            # Abrir navegador para autorización
+            webbrowser.open("https://github.com/login/device")
+            
+        except Exception as e:
+            print(f"❌ Error al generar código: {e}")
+            # Abrir página manualmente como fallback
             webbrowser.open("https://github.com/login/device")
             print("   Abriendo página de autorización manualmente")
         
