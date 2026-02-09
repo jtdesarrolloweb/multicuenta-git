@@ -45,6 +45,16 @@ class GitHubAccountManager:
                 return {}
         return {}
     
+    def save_accounts(self) -> bool:
+        """Guardar cuentas en el archivo de configuración"""
+        try:
+            with open(self.config_file, 'w', encoding='utf-8') as f:
+                json.dump(self.accounts, f, indent=2, ensure_ascii=False)
+            return True
+        except IOError as e:
+            print(f"Error guardando configuración: {e}")
+            return False
+    
     def save_repo_mappings(self) -> bool:
         """Guardar mapeo de repositorios a cuentas"""
         try:
@@ -101,16 +111,6 @@ class GitHubAccountManager:
         del self.repo_mappings[repo_id]
         return self.save_repo_mappings()
     
-    def save_accounts(self) -> bool:
-        """Guardar cuentas en el archivo de configuración"""
-        try:
-            with open(self.config_file, 'w', encoding='utf-8') as f:
-                json.dump(self.accounts, f, indent=2, ensure_ascii=False)
-            return True
-        except IOError as e:
-            print(f"Error guardando configuración: {e}")
-            return False
-    
     def check_github_auth_status(self) -> Dict[str, any]:
         """Verificar el estado de autenticación en GitHub"""
         status = {
@@ -155,7 +155,7 @@ class GitHubAccountManager:
                 # Obtener información del usuario
                 if status["username"]:
                     user_result = subprocess.run(
-                        ["&", gh_path, "api", "user"],
+                        [f'"{gh_path}" api user'],
                         capture_output=True,
                         text=True,
                         timeout=10,
@@ -206,143 +206,6 @@ class GitHubAccountManager:
                 status["error"] = f"Error usando API: {str(e)}"
         
         return status
-    
-    def switch_github_account(self) -> bool:
-        """Permitir cambiar de cuenta en GitHub"""
-        print("\n🔄 Cambiar de cuenta en GitHub")
-        print("=" * 40)
-        
-        # Ruta completa de GitHub CLI
-        gh_path = r"C:\Program Files\GitHub CLI\gh.exe"
-        
-        # Verificar estado actual
-        current_status = self.check_github_auth_status()
-        
-        if current_status["authenticated"]:
-            print(f"✅ Sesión actual detectada:")
-            print(f"   Usuario: {current_status['username']}")
-            print(f"   Método: {current_status['method']}")
-            if current_status["email"]:
-                print(f"   Email: {current_status['email']}")
-            
-            print("\nOpciones disponibles:")
-            print("1. 🌐 Abrir GitHub para cambiar de cuenta")
-            print("2. 📝 Usar GitHub CLI para cambiar de cuenta")
-            print("3. 🔙 Volver al menú principal")
-            
-            choice = input("\nSelecciona una opción (1-3): ").strip()
-            
-            if choice == "1":
-                print("\n🌐 Abriendo GitHub en tu navegador...")
-                print("Por favor:")
-                print("1. Haz clic en tu perfil en la esquina superior derecha")
-                print("2. Selecciona 'Sign out' si quieres cerrar sesión")
-                print("3. Inicia sesión con la cuenta deseada")
-                print("4. Vuelve aquí y presiona Enter para continuar...")
-                
-                webbrowser.open("https://github.com")
-                input("\nPresiona Enter cuando hayas cambiado de cuenta...")
-                
-                # Verificar nueva sesión
-                new_status = self.check_github_auth_status()
-                if new_status["authenticated"] and new_status["username"] != current_status["username"]:
-                    print(f"\n✅ Cambio de cuenta exitoso:")
-                    print(f"   Nuevo usuario: {new_status['username']}")
-                    
-                    # Ofrecer agregar esta cuenta
-                    print("\n¿Deseas agregar esta cuenta al gestor? (s/n): ", end="")
-                    if input().strip().lower() == 's':
-                        return self.add_account_auto_detect()
-                    return True
-                else:
-                    print("\n❌ No se detectó un cambio de cuenta")
-                    return False
-                    
-            elif choice == "2":
-                print("\n📝 Usando GitHub CLI para cambiar de cuenta...")
-                print("Ejecuta: gh auth login")
-                print("Sigue las instrucciones para cambiar de cuenta")
-                
-                try:
-                    subprocess.run([gh_path, "auth", "login"], check=True, shell=True)
-                    print("\n✅ Proceso de login completado")
-                    
-                    # Verificar nueva sesión
-                    new_status = self.check_github_auth_status()
-                    if new_status["authenticated"]:
-                        print(f"✅ Sesión actualizada: {new_status['username']}")
-                        
-                        # Ofrecer agregar esta cuenta
-                        print("\n¿Deseas agregar esta cuenta al gestor? (s/n): ", end="")
-                        if input().strip().lower() == 's':
-                            return self.add_account_auto_detect()
-                        return True
-                except subprocess.CalledProcessError:
-                    print("\n❌ Error durante el proceso de login")
-                    return False
-                    
-            elif choice == "3":
-                return False
-                
-        else:
-            print("❌ No se detectó ninguna sesión activa en GitHub")
-            print("\nOpciones disponibles:")
-            print("1. 🌐 Abrir GitHub para iniciar sesión")
-            print("2. 📝 Usar GitHub CLI para iniciar sesión")
-            print("3. 🔙 Volver al menú principal")
-            
-            choice = input("\nSelecciona una opción (1-3): ").strip()
-            
-            if choice == "1":
-                print("\n🌐 Abriendo GitHub en tu navegador...")
-                print("Por favor, inicia sesión con tu cuenta de GitHub")
-                print("Luego presiona Enter para continuar...")
-                
-                webbrowser.open("https://github.com")
-                input("\nPresiona Enter cuando hayas iniciado sesión...")
-                
-                # Verificar sesión
-                new_status = self.check_github_auth_status()
-                if new_status["authenticated"]:
-                    print(f"\n✅ Sesión iniciada exitosamente:")
-                    print(f"   Usuario: {new_status['username']}")
-                    
-                    # Ofrecer agregar esta cuenta
-                    print("\n¿Deseas agregar esta cuenta al gestor? (s/n): ", end="")
-                    if input().strip().lower() == 's':
-                        return self.add_account_auto_detect()
-                    return True
-                else:
-                    print("\n❌ No se detectó sesión iniciada")
-                    return False
-                    
-            elif choice == "2":
-                print("\n📝 Usando GitHub CLI para iniciar sesión...")
-                print("Ejecuta: gh auth login")
-                print("Sigue las instrucciones para iniciar sesión")
-                
-                try:
-                    subprocess.run([gh_path, "auth", "login"], check=True, shell=True)
-                    print("\n✅ Proceso de login completado")
-                    
-                    # Verificar sesión
-                    new_status = self.check_github_auth_status()
-                    if new_status["authenticated"]:
-                        print(f"✅ Sesión iniciada: {new_status['username']}")
-                        
-                        # Ofrecer agregar esta cuenta
-                        print("\n¿Deseas agregar esta cuenta al gestor? (s/n): ", end="")
-                        if input().strip().lower() == 's':
-                            return self.add_account_auto_detect()
-                        return True
-                except subprocess.CalledProcessError:
-                    print("\n❌ Error durante el proceso de login")
-                    return False
-                    
-            elif choice == "3":
-                return False
-        
-        return False
     
     def detect_logged_in_account(self) -> Optional[Dict[str, str]]:
         """Detectar automáticamente la cuenta de GitHub logueada"""
@@ -436,82 +299,63 @@ class GitHubAccountManager:
                     return True
                     
                 elif choice == "2":
-                    # Usar GitHub CLI para crear nuevo registro
-                    print("\n📝 Usando GitHub CLI para crear nuevo registro...")
-                    print("El script te ayudará a configurar la cuenta con GitHub CLI.")
+                    # Generar nombre automáticamente
+                    base_name = account_data.get("name", account_data["username"]).lower().replace(" ", "_").replace("-", "_")
+                    counter = 1
+                    auto_name = base_name
+                    while auto_name in self.accounts:
+                        counter += 1
+                        auto_name = f"{base_name}_{counter}"
                     
-                    # Obtener información actual de GitHub CLI
-                    try:
-                        user_result = subprocess.run(
-                            [gh_path, "api", "user"],
-                            capture_output=True,
-                            text=True,
-                            timeout=10,
-                            shell=True
-                        )
-                        
-                        if user_result.returncode == 0:
-                            user_data = json.loads(user_result.stdout)
-                            username = user_data.get("login", "")
-                            email = user_data.get("email", "")
-                            name = user_data.get("name", "")
-                            
-                            print(f"\n✅ Información obtenida de GitHub CLI:")
-                            print(f"  Username: {username}")
-                            print(f"  Nombre: {name}")
-                            print(f"  Email: {email}")
-                            
-                            # Solicitar nombre descriptivo
-                            while True:
-                                new_name = input(f"\nNombre descriptivo para '{username}' (ej: personal, trabajo): ").strip()
-                                if not new_name:
-                                    print("❌ El nombre no puede estar vacío.")
-                                    continue
-                                if new_name in self.accounts:
-                                    print(f"❌ El nombre '{new_name}' ya existe. Elige otro.")
-                                    continue
-                                break
-                            
-                            # Solicitar token (opcional)
-                            print("\n📝 Token de GitHub (opcional pero recomendado):")
-                            print("   Puedes generarlo en: https://github.com/settings/tokens")
-                            token = getpass.getpass("Token (presiona Enter para omitir): ").strip()
-                            
-                            # Confirmar datos
-                            print("\n📋 Resumen del nuevo registro:")
-                            print(f"  Nombre: {new_name}")
-                            print(f"  Username: {username}")
-                            print(f"  Email: {email}")
-                            print(f"  Token: {'✓ Configurado' if token else '❌ No configurado'}")
-                            
-                            confirm = input("\n¿Confirmar nuevo registro? (s/n): ").strip().lower()
-                            if confirm != 's':
-                                print("❌ Operación cancelada.")
-                                return False
-                            
-                            return self.add_account(new_name, username, email, token)
-                        else:
-                            print("❌ Error obteniendo información de GitHub CLI")
-                            return False
-                            
-                    except Exception as e:
-                        print(f"❌ Error usando GitHub CLI: {e}")
+                    print(f"\n🤖 Nombre generado automáticamente: {auto_name}")
+                    print(f"   Basado en: {account_data.get('name', account_data['username'])}")
+                    
+                    # Solicitar email si no se detectó
+                    email = account_data.get("email", "")
+                    if not email:
+                        while True:
+                            email = input("Email de GitHub: ").strip()
+                            if not email:
+                                print("❌ El email no puede estar vacío.")
+                                continue
+                            if "@" not in email or "." not in email.split("@")[1]:
+                                print("❌ El email no parece válido.")
+                                continue
+                            break
+                    
+                    # Solicitar token (opcional)
+                    print("\n📝 Token de GitHub (opcional pero recomendado):")
+                    print("   Puedes generarlo en: https://github.com/settings/tokens")
+                    token = getpass.getpass("Token (presiona Enter para omitir): ").strip()
+                    
+                    # Confirmar datos
+                    print("\n📋 Resumen del nuevo registro:")
+                    print(f"  Nombre: {auto_name}")
+                    print(f"  Username: {account_data['username']}")
+                    print(f"  Email: {email}")
+                    print(f"  Token: {'✓ Configurado' if token else '❌ No configurado'}")
+                    
+                    confirm = input("\n¿Confirmar nuevo registro? (s/n): ").strip().lower()
+                    if confirm != 's':
+                        print("❌ Operación cancelada.")
                         return False
+                    
+                    return self.add_account(auto_name, account_data['username'], email, token)
                     
                 elif choice == "3":
                     return False
                     
             else:
-                # Solicitar nombre descriptivo para nueva cuenta
-                while True:
-                    name = input(f"\nNombre descriptivo para '{account_data['username']}' (ej: personal, trabajo): ").strip()
-                    if not name:
-                        print("❌ El nombre no puede estar vacío.")
-                        continue
-                    if name in self.accounts:
-                        print(f"❌ La cuenta '{name}' ya existe. Elige otro nombre.")
-                        continue
-                    break
+                # Generar nombre automáticamente para nueva cuenta
+                base_name = account_data.get("name", account_data["username"]).lower().replace(" ", "_").replace("-", "_")
+                counter = 1
+                auto_name = base_name
+                while auto_name in self.accounts:
+                    counter += 1
+                    auto_name = f"{base_name}_{counter}"
+                
+                print(f"\n🤖 Nombre generado automáticamente: {auto_name}")
+                print(f"   Basado en: {account_data.get('name', account_data['username'])}")
                 
                 # Solicitar email si no se detectó
                 email = account_data.get("email", "")
@@ -521,10 +365,10 @@ class GitHubAccountManager:
                         if not email:
                             print("❌ El email no puede estar vacío.")
                             continue
-                        if "@" not in email or "." not in email.split("@")[1]:
-                            print("❌ El email no parece válido.")
-                            continue
-                        break
+                            if "@" not in email or "." not in email.split("@")[1]:
+                                print("❌ El email no parece válido.")
+                                continue
+                            break
                 
                 # Solicitar token (opcional)
                 print("\n📝 Token de GitHub (opcional pero recomendado):")
@@ -532,24 +376,24 @@ class GitHubAccountManager:
                 token = getpass.getpass("Token (presiona Enter para omitir): ").strip()
                 
                 # Confirmar datos
-                print("\n📋 Resumen de la cuenta a agregar:")
-                print(f"  Nombre: {name}")
+                print("\n📋 Resumen del nuevo registro:")
+                print(f"  Nombre: {auto_name}")
                 print(f"  Username: {account_data['username']}")
                 print(f"  Email: {email}")
                 print(f"  Token: {'✓ Configurado' if token else '❌ No configurado'}")
                 
-                confirm = input("\n¿Confirmar agregación? (s/n): ").strip().lower()
+                confirm = input("\n¿Confirmar nuevo registro? (s/n): ").strip().lower()
                 if confirm != 's':
                     print("❌ Operación cancelada.")
                     return False
                 
-                return self.add_account(name, account_data['username'], email, token)
+                return self.add_account(auto_name, account_data['username'], email, token)
         
         else:
             print("❌ No se pudo detectar automáticamente la cuenta.")
-            print("Abriendo navegador para que inicies sesión...")
+            print("Abriendo GitHub automáticamente para que inicies sesión...")
             
-            # Abrir GitHub automáticamente
+            # Abrir GitHub en el navegador automáticamente
             webbrowser.open("https://github.com")
             
             print("\n📝 Por favor:")
@@ -604,7 +448,25 @@ class GitHubAccountManager:
                     return self.add_account_interactive()
                 return False
     
+    def add_account(self, name: str, username: str, email: str, token: str = "") -> bool:
+        """Agregar una nueva cuenta de GitHub"""
+        if name in self.accounts:
+            print(f"La cuenta '{name}' ya existe. Usa 'update' para actualizarla.")
+            return False
+        
+        self.accounts[name] = {
+            "username": username,
+            "email": email,
+            "token": token
+        }
+        
+        if self.save_accounts():
+            print(f"✓ Cuenta '{name}' agregada correctamente.")
+            return True
+        return False
+    
     def add_account_interactive(self) -> bool:
+        """Agregar una nueva cuenta de GitHub de forma interactiva"""
         print("\n🔧 Agregar nueva cuenta de GitHub")
         print("=" * 40)
         
@@ -615,7 +477,7 @@ class GitHubAccountManager:
                 print("❌ El nombre no puede estar vacío.")
                 continue
             if name in self.accounts:
-                print(f"❌ La cuenta '{name}' ya existe. Elige otro nombre.")
+                print(f"❌ La cuenta '{name}' ya existe. Elige otro.")
                 continue
             break
         
@@ -656,38 +518,6 @@ class GitHubAccountManager:
             return False
         
         return self.add_account(name, username, email, token)
-    
-    def add_account(self, name: str, username: str, email: str, token: str = "") -> bool:
-        """Agregar una nueva cuenta de GitHub"""
-        if name in self.accounts:
-            print(f"La cuenta '{name}' ya existe. Usa 'update' para actualizarla.")
-            return False
-        
-        self.accounts[name] = {
-            "username": username,
-            "email": email,
-            "token": token
-        }
-        
-        if self.save_accounts():
-            print(f"✓ Cuenta '{name}' agregada correctamente.")
-            return True
-        return False
-    
-    def list_accounts(self) -> None:
-        """Listar todas las cuentas configuradas"""
-        if not self.accounts:
-            print("No hay cuentas configuradas.")
-            return
-        
-        print("\n📋 Cuentas configuradas:")
-        print("-" * 50)
-        for name, account in self.accounts.items():
-            print(f"• {name}")
-            print(f"  Username: {account['username']}")
-            print(f"  Email: {account['email']}")
-            print(f"  Token: {'✓ Configurado' if account['token'] else 'Sin configurar'}")
-            print()
     
     def get_repo_info(self, repo_path: str = ".") -> Optional[Dict[str, str]]:
         """Obtener información del repositorio actual"""
@@ -743,37 +573,6 @@ class GitHubAccountManager:
         print(f"No se encontró una cuenta configurada para el usuario '{repo_username}'.")
         return None
     
-    def switch_account_interactive(self) -> bool:
-        """Cambiar la configuración de git de forma interactiva"""
-        if not self.accounts:
-            print("❌ No hay cuentas configuradas. Usa 'add' primero.")
-            return False
-        
-        print("\n🔄 Seleccionar cuenta para cambiar:")
-        print("=" * 40)
-        
-        # Mostrar cuentas numeradas
-        account_list = list(self.accounts.keys())
-        for i, name in enumerate(account_list, 1):
-            account = self.accounts[name]
-            print(f"{i}. {name} (@{account['username']})")
-        
-        while True:
-            try:
-                choice = input(f"\nSelecciona una cuenta (1-{len(account_list)}): ").strip()
-                if not choice:
-                    print("❌ Debes seleccionar una cuenta.")
-                    continue
-                
-                choice_num = int(choice)
-                if 1 <= choice_num <= len(account_list):
-                    selected_account = account_list[choice_num - 1]
-                    return self.switch_account(selected_account)
-                else:
-                    print(f"❌ Elige un número entre 1 y {len(account_list)}.")
-            except ValueError:
-                print("❌ Ingresa un número válido.")
-    
     def switch_account(self, account_name: str, repo_path: str = ".") -> bool:
         """Cambiar la configuración de git para usar la cuenta especificada"""
         if account_name not in self.accounts:
@@ -804,6 +603,37 @@ class GitHubAccountManager:
         except subprocess.CalledProcessError as e:
             print(f"Error cambiando la configuración de git: {e}")
             return False
+    
+    def switch_account_interactive(self) -> bool:
+        """Cambiar la configuración de git de forma interactiva"""
+        if not self.accounts:
+            print("❌ No hay cuentas configuradas. Usa 'add' primero.")
+            return False
+        
+        print("\n🔄 Seleccionar cuenta para cambiar:")
+        print("=" * 40)
+        
+        # Mostrar cuentas numeradas
+        account_list = list(self.accounts.keys())
+        for i, name in enumerate(account_list, 1):
+            account = self.accounts[name]
+            print(f"{i}. {name} (@{account['username']})")
+        
+        while True:
+            try:
+                choice = input(f"\nSelecciona una cuenta (1-{len(account_list)}): ").strip()
+                if not choice:
+                    print("❌ Debes seleccionar una cuenta.")
+                    continue
+                
+                choice_num = int(choice)
+                if 1 <= choice_num <= len(account_list):
+                    selected_account = account_list[choice_num - 1]
+                    return self.switch_account(selected_account)
+                else:
+                    print(f"❌ Elige un número entre 1 y {len(account_list)}.")
+            except ValueError:
+                print("❌ Ingresa un número válido.")
     
     def auto_switch(self, repo_path: str = ".") -> bool:
         """Detectar automáticamente y cambiar a la cuenta correcta (solo una vez por repositorio)"""
@@ -861,8 +691,8 @@ def show_menu():
     print("="*50)
     print("1. 🌐 Agregar cuenta con detección automática")
     print("2. 📝 Agregar cuenta manualmente")
-    print("3. � Cambiar de cuenta en GitHub")
-    print("4. � Listar cuentas configuradas")
+    print("3. 🔄 Cambiar de cuenta en GitHub")
+    print("4. 📋 Listar cuentas configuradas")
     print("5. 🔍 Detectar cuenta del repositorio actual")
     print("6. 🔄 Cambiar cuenta manualmente")
     print("7. ⚡ Detección y cambio automático (una vez)")
@@ -881,9 +711,7 @@ def main():
     if len(sys.argv) > 1:
         command = sys.argv[1].lower()
         
-        if command == "switch-account":
-            manager.switch_github_account()
-        elif command == "add":
+        if command == "add":
             if len(sys.argv) >= 5:
                 name = sys.argv[2]
                 username = sys.argv[3]
